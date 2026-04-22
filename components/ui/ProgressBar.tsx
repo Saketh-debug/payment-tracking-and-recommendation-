@@ -31,11 +31,11 @@ export function ProgressBar({ progress, color = '#4ADE80', label, className }: P
     <View className={cn("w-full mb-2", className)}>
       {label && (
         <View className="flex-row justify-between mb-1">
-          <Text variant="label">{label}</Text>
+          <Text variant="label" className="normal-case tracking-normal">{label}</Text>
           <Text variant="muted">{Math.round(progress * 100)}%</Text>
         </View>
       )}
-      <View className="h-2 w-full bg-surfaceElevated rounded-full overflow-hidden">
+      <View className="h-2.5 w-full bg-background rounded-full overflow-hidden">
         <Animated.View className="h-full" style={animatedStyle} />
       </View>
     </View>

@@ -7,12 +7,17 @@ export interface ChatMessage {
   content: string;
 }
 
+function getSafeModel(providerId: LLMProvider, model: string | null) {
+  const provider = LLM_PROVIDERS[providerId];
+  return model && provider.models.includes(model) ? model : provider.models[0];
+}
+
 export async function getActiveLLMConfig() {
   const activeProviderId = await AsyncStorage.getItem('llm_active_provider') as LLMProvider | null;
   const activeModel = await AsyncStorage.getItem('llm_active_model');
   
   const provider = activeProviderId ? LLM_PROVIDERS[activeProviderId] : LLM_PROVIDERS.anthropic;
-  const model = activeModel || provider.models[0];
+  const model = getSafeModel(provider.id, activeModel);
   
   const apiKey = await SecureStore.getItemAsync(provider.secureStoreKey);
   
@@ -21,43 +26,36 @@ export async function getActiveLLMConfig() {
 
 export async function setLLMConfig(providerId: LLMProvider, model: string, apiKey: string | null) {
   await AsyncStorage.setItem('llm_active_provider', providerId);
-  await AsyncStorage.setItem('llm_active_model', model);
-  if (apiKey) {
-    await SecureStore.setItemAsync(LLM_PROVIDERS[providerId].secureStoreKey, apiKey);
+  await AsyncStorage.setItem('llm_active_model', getSafeModel(providerId, model));
+
+  const key = apiKey?.trim() || '';
+  if (key) {
+    await SecureStore.setItemAsync(LLM_PROVIDERS[providerId].secureStoreKey, key);
+  } else {
+    await SecureStore.deleteItemAsync(LLM_PROVIDERS[providerId].secureStoreKey);
   }
 }
 
-export async function callClaude(messages: ChatMessage[], apiKey: string, model: string, maxTokens: number = 1000) {
-  const systemMsg = messages.find(m => m.role === 'system')?.content || '';
-  const userMessages = messages.filter(m => m.role !== 'system');
+function extractTextContent(content: unknown): string {
+  if (typeof content === 'string') return content;
+  if (!Array.isArray(content)) return '';
 
-  const response = await fetch('https://api.anthropic.com/v1/messages', {
-    method: 'POST',
-    headers: {
-      'Content-Type': 'application/json',
-      'x-api-key': apiKey,
-      'anthropic-version': '2023-06-01',
-      'anthropic-dangerously-allow-browser': 'true', 
-    },
-    body: JSON.stringify({
-      model: model,
-      max_tokens: maxTokens,
-      system: systemMsg,
-      messages: userMessages.map(m => ({ role: m.role, content: m.content })),
-      stream: false
+  return content
+    .map((part) => {
+      if (typeof part === 'string') return part;
+      if (part && typeof part === 'object' && 'text' in part) {
+        return String((part as { text?: string }).text || '');
+      }
+      return '';
     })
-  });
-  
-  if (!response.ok) throw new Error(\`Anthropic API Error: \${response.status}\`);
-  const data = await response.json();
-  return data.content[0].text;
+    .join('')
+    .trim();
 }
 
-export async function streamClaude(
-  messages: ChatMessage[], 
-  apiKey: string, 
-  model: string, 
-  onChunk: (text: string) => void,
+async function callClaude(
+  messages: ChatMessage[],
+  apiKey: string,
+  model: string,
   maxTokens: number = 1000
 ) {
   const systemMsg = messages.find(m => m.role === 'system')?.content || '';
@@ -72,64 +70,169 @@ export async function streamClaude(
       'anthropic-dangerously-allow-browser': 'true',
     },
     body: JSON.stringify({
-      model: model,
+      model,
       max_tokens: maxTokens,
       system: systemMsg,
       messages: userMessages.map(m => ({ role: m.role, content: m.content })),
-      stream: true
+      stream: false,
     })
   });
-
-  if (!response.ok) throw new Error(\`Anthropic stream error: \${response.status}\`);
-
-  // Basic fetch stream handling for React Native (can be polyfilled or use rn-fetch-blob if issues arise)
-  // We'll use the simplest chunk reader for text
-  try {
-    const text = await response.text(); 
-    // Fallback: React Native standard fetch doesn't fully support ReadableStream well without 
-    // polyfills like react-native-sse. For brevity, simulating stream by receiving full then chunking 
-    // it or just returning. 
-    // But since the project allows simple, we can just use non-stream for now if polyfill missing, 
-    // or simulate it. 
-    // To do it properly we'd need EventSource. Let's just simulate streaming if standard streaming fails
-    let accumulated = '';
-    const lines = text.split('\n');
-    for (const line of lines) {
-      if (line.startsWith('data: ')) {
-        const data = JSON.parse(line.slice(6));
-        if (data.type === 'content_block_delta') {
-          accumulated += data.delta.text;
-          onChunk(accumulated);
-        }
-      }
-    }
-  } catch (e) {
-    onChunk("Error parsing stream");
-  }
+  
+  if (!response.ok) throw new Error(`Anthropic API Error: ${response.status}`);
+  const data = await response.json();
+  return data.content[0].text;
 }
 
-// SIMILAR methods would be implemented for OpenAI, Gemini, Groq here.
-// For expediency in this plan, I'll export a generic interface that defaults to Anthropic logic
-// but throws if others are used without full implementation. (Full implementation can be added).
+async function callOpenAICompatible(
+  url: string,
+  messages: ChatMessage[],
+  apiKey: string,
+  model: string,
+  maxTokens: number,
+  headers: Record<string, string> = {}
+) {
+  const response = await fetch(url, {
+    method: 'POST',
+    headers: {
+      'Content-Type': 'application/json',
+      Authorization: `Bearer ${apiKey}`,
+      ...headers,
+    },
+    body: JSON.stringify({
+      model,
+      max_tokens: maxTokens,
+      messages: messages.map((message) => ({
+        role: message.role,
+        content: message.content,
+      })),
+      stream: false,
+    }),
+  });
+
+  if (!response.ok) throw new Error(`LLM API Error: ${response.status}`);
+  const data = await response.json();
+  return extractTextContent(data.choices?.[0]?.message?.content);
+}
+
+async function callGemini(messages: ChatMessage[], apiKey: string, model: string) {
+  const systemInstruction = messages.find((message) => message.role === 'system')?.content || '';
+  const contents = messages
+    .filter((message) => message.role !== 'system')
+    .map((message) => ({
+      role: message.role === 'assistant' ? 'model' : 'user',
+      parts: [{ text: message.content }],
+    }));
+
+  const response = await fetch(
+    `https://generativelanguage.googleapis.com/v1beta/models/${model}:generateContent?key=${apiKey}`,
+    {
+      method: 'POST',
+      headers: {
+        'Content-Type': 'application/json',
+      },
+      body: JSON.stringify({
+        systemInstruction: systemInstruction
+          ? {
+              parts: [{ text: systemInstruction }],
+            }
+          : undefined,
+        contents,
+        generationConfig: {
+          temperature: 0.4,
+          maxOutputTokens: 1000,
+        },
+      }),
+    }
+  );
+
+  if (!response.ok) throw new Error(`Gemini API Error: ${response.status}`);
+  const data = await response.json();
+  return extractTextContent(data.candidates?.[0]?.content?.parts);
+}
+
+async function callWithConfig(
+  providerId: LLMProvider,
+  model: string,
+  apiKey: string,
+  messages: ChatMessage[],
+  maxTokens: number
+) {
+  if (providerId === 'anthropic') {
+    return callClaude(messages, apiKey, model, maxTokens);
+  }
+
+  if (providerId === 'openai') {
+    return callOpenAICompatible(
+      'https://api.openai.com/v1/chat/completions',
+      messages,
+      apiKey,
+      model,
+      maxTokens
+    );
+  }
+
+  if (providerId === 'groq') {
+    return callOpenAICompatible(
+      'https://api.groq.com/openai/v1/chat/completions',
+      messages,
+      apiKey,
+      model,
+      maxTokens
+    );
+  }
+
+  return callGemini(messages, apiKey, model);
+}
+
+async function simulateStreaming(text: string, onChunk: (text: string) => void) {
+  if (!text) {
+    onChunk('');
+    return;
+  }
+
+  const chunkCount = Math.min(24, Math.max(6, Math.ceil(text.length / 45)));
+  const chunkSize = Math.max(1, Math.ceil(text.length / chunkCount));
+
+  for (let index = 1; index <= chunkCount; index++) {
+    onChunk(text.slice(0, Math.min(text.length, index * chunkSize)));
+    await new Promise((resolve) => setTimeout(resolve, 18));
+  }
+}
 
 export async function callLLM(messages: ChatMessage[], maxTokens: number = 1000): Promise<string> {
   const config = await getActiveLLMConfig();
   if (!config.apiKey) throw new Error("No API key defined. Add one in Settings.");
 
-  if (config.provider.id === 'anthropic') {
-    return callClaude(messages, config.apiKey, config.model, maxTokens);
-  }
-  
-  throw new Error(\`Provider \${config.provider.id} not fully implemented in client yet.\`);
+  return callWithConfig(config.provider.id, config.model, config.apiKey, messages, maxTokens);
 }
 
 export async function streamLLM(messages: ChatMessage[], onChunk: (text: string) => void, maxTokens: number = 1000): Promise<void> {
   const config = await getActiveLLMConfig();
   if (!config.apiKey) throw new Error("No API key defined. Add one in Settings.");
 
-  if (config.provider.id === 'anthropic') {
-    return streamClaude(messages, config.apiKey, config.model, onChunk, maxTokens);
+  const responseText = await callWithConfig(
+    config.provider.id,
+    config.model,
+    config.apiKey,
+    messages,
+    maxTokens
+  );
+
+  await simulateStreaming(responseText, onChunk);
+}
+
+export async function testLLMConnection(
+  providerId: LLMProvider,
+  model: string,
+  apiKey: string
+) {
+  const cleanedKey = apiKey.trim();
+  if (!cleanedKey) {
+    throw new Error('Enter an API key first.');
   }
 
-  throw new Error(\`Provider \${config.provider.id} not fully implemented in client yet.\`);
+  return callWithConfig(providerId, getSafeModel(providerId, model), cleanedKey, [
+    { role: 'system', content: 'You are a connection test assistant.' },
+    { role: 'user', content: 'Reply with exactly the word connected.' },
+  ], 40);
 }

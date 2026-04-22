@@ -3,6 +3,7 @@ import { View } from 'react-native';
 import { useRouter, useLocalSearchParams } from 'expo-router';
 import { Text } from '../../components/ui/Text';
 import { Button } from '../../components/ui/Button';
+import { Card } from '../../components/ui/Card';
 
 export default function Step3Horizon() {
   const router = useRouter();
@@ -10,7 +11,7 @@ export default function Step3Horizon() {
   const [months, setMonths] = useState<number>(6);
 
   const handleNext = () => {
-    router.push({\`./step4-discretionary?balance=\${params.balance}&goal=\${params.goal}&months=\${months}\`});
+    router.push(`./step4-discretionary?balance=${params.balance}&goal=${params.goal}&months=${months}`);
   };
 
   return (
@@ -18,32 +19,28 @@ export default function Step3Horizon() {
       <View>
         <Text variant="heading" className="mb-4">Time Horizon</Text>
         <Text variant="body" className="text-textSecondary mb-8">
-          How many months do you want to give yourself to reach this goal? (3-24 months)
+          How long should the plan stretch before you expect to settle at that savings floor?
         </Text>
+
+        <Card className="mb-6">
+          <Text variant="muted">Shorter timelines make the budget stricter. Longer timelines give you more weekly room.</Text>
+        </Card>
         
-        <View className="flex-row items-center justify-between bg-surfaceElevated p-6 rounded-xl border border-border">
-          <Button variant="ghost" onPress={() => setMonths(Math.max(3, months - 1))}>
-            <Text className="text-3xl">-</Text>
-          </Button>
+        <View className="flex-row items-center justify-between bg-surface p-6 rounded-[28px] border border-border">
+          <Button variant="secondary" size="sm" onPress={() => setMonths(Math.max(3, months - 1))}>-</Button>
           
           <View className="items-center">
             <Text className="text-5xl font-bold">{months}</Text>
-            <Text variant="label" className="text-textMuted mt-2">months</Text>
+            <Text variant="label" className="normal-case tracking-normal text-textMuted mt-2">months</Text>
           </View>
 
-          <Button variant="ghost" onPress={() => setMonths(Math.min(24, months + 1))}>
-            <Text className="text-3xl">+</Text>
-          </Button>
+          <Button variant="secondary" size="sm" onPress={() => setMonths(Math.min(24, months + 1))}>+</Button>
         </View>
       </View>
 
       <View className="flex-row gap-4 mb-4">
-        <Button variant="secondary" className="flex-1" onPress={() => router.back()}>
-          Back
-        </Button>
-        <Button className="flex-1" onPress={handleNext}>
-          Next
-        </Button>
+        <Button variant="secondary" className="flex-1" onPress={() => router.back()}>Back</Button>
+        <Button className="flex-1" onPress={handleNext}>Next</Button>
       </View>
     </View>
   );

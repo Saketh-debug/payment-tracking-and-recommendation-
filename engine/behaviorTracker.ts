@@ -1,16 +1,18 @@
-import { BehaviorSummary, Plan, Transaction, UserProfile, Category } from '../types';
+import { BehaviorSummary, Plan, Transaction, UserProfile } from '../types';
+import { Category } from '../constants/priorities';
 import { projectTrajectory } from './projectionEngine';
+import { isSameMonth } from 'date-fns';
 
 export function calculateBehavior(
   profile: UserProfile,
   plan: Plan,
   transactions: Transaction[]
 ): BehaviorSummary {
-  const currentMonthIdx = new Date().getMonth();
-  const monthTransactions = transactions.filter(t => new Date(t.date).getMonth() === currentMonthIdx);
+  const now = new Date();
+  const monthTransactions = transactions.filter((tx) => isSameMonth(new Date(tx.date), now));
   
-  const warnedTxs = monthTransactions.filter(t => t.wasWarned);
-  const overriddenTxs = warnedTxs.filter(t => t.userProceededDespiteWarning);
+  const warnedTxs = monthTransactions.filter((tx) => tx.wasWarned);
+  const overriddenTxs = warnedTxs.filter((tx) => tx.userProceededDespiteWarning);
   
   const overrideRateThisMonth = warnedTxs.length > 0 ? overriddenTxs.length / warnedTxs.length : 0;
   
@@ -27,9 +29,8 @@ export function calculateBehavior(
   }
 
   const projection = projectTrajectory(profile, plan, transactions);
-  const savingsGap = Math.max(0, projection.idealSavingsToDate - projection.actualProjectedSavings);
+  const savingsGap = Math.max(0, projection.projectedSavingsIfDisciplined - projection.actualProjectedSavings);
   
-  // Calculate discipline score
   const savingsGoalScorePenalty = profile.savingsGoal > 0 ? (savingsGap / profile.savingsGoal) * 40 : 0;
   const rawScore = 100 - (overrideRateThisMonth * 60) - savingsGoalScorePenalty;
   const disciplineScore = Math.max(0, Math.min(100, Math.round(rawScore)));
@@ -38,7 +39,7 @@ export function calculateBehavior(
     overrideRateThisMonth,
     topOverriddenCategory,
     disciplineScore,
-    idealProjectedSavings: projection.idealSavingsToDate,
+    idealProjectedSavings: projection.projectedSavingsIfDisciplined,
     actualProjectedSavings: projection.actualProjectedSavings,
     savingsGap,
   };

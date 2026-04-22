@@ -5,9 +5,11 @@ import { Text } from '../components/ui/Text';
 import { Button } from '../components/ui/Button';
 import { useRouter } from 'expo-router';
 import { LLM_PROVIDERS, LLMProvider } from '../constants/llmProviders';
-import { getActiveLLMConfig, setLLMConfig } from '../llm/client';
+import { getActiveLLMConfig, setLLMConfig, testLLMConnection } from '../llm/client';
 import { useFinanceStore } from '../store/useFinanceStore';
 import { formatRupees } from '../utils/currency';
+import { Card } from '../components/ui/Card';
+import { MaterialIcons } from '@expo/vector-icons';
 
 export default function SettingsScreen() {
   const router = useRouter();
@@ -17,6 +19,7 @@ export default function SettingsScreen() {
   const [model, setModel] = useState<string>('');
   const [apiKey, setApiKey] = useState('');
   const [isLoading, setIsLoading] = useState(false);
+  const [isTesting, setIsTesting] = useState(false);
 
   useEffect(() => {
     async function load() {
@@ -41,101 +44,132 @@ export default function SettingsScreen() {
     }
   };
 
+  const handleTest = async () => {
+    setIsTesting(true);
+    try {
+      const response = await testLLMConnection(provider, model, apiKey);
+      Alert.alert('Connection looks good', response || 'connected');
+    } catch (e: any) {
+      Alert.alert('Connection failed', e?.message || 'Unable to reach the selected provider.');
+    } finally {
+      setIsTesting(false);
+    }
+  };
+
   const selectedProviderConfig = LLM_PROVIDERS[provider];
 
   return (
-    <SafeAreaView className="flex-1 bg-surfaceElevated relative">
-      <View className="flex-row items-center p-4 border-b border-border">
-         <Button variant="ghost" size="sm" onPress={() => router.back()}>
-           <Text>Cancel</Text>
+    <SafeAreaView className="flex-1 bg-background relative">
+      <View className="flex-row items-center justify-between p-4 border-b border-border">
+         <Button variant="secondary" size="sm" onPress={() => router.back()}>
+           Back
          </Button>
-         <Text variant="heading" className="flex-1 text-center">Settings</Text>
-         <Button variant="ghost" size="sm" onPress={handleSave} isLoading={isLoading}>
-           <Text>Save</Text>
+         <Text variant="heading" className="text-center">Settings</Text>
+         <Button variant="primary" size="sm" onPress={handleSave} isLoading={isLoading}>
+           Save
          </Button>
       </View>
 
       <ScrollView className="flex-1 p-4" showsVerticalScrollIndicator={false}>
-        
-        {/* Profile Info (Read Only for now, except balance could be modified here) */}
         {profile && (
-          <View className="mb-8">
-            <Text variant="label" className="text-textMuted mb-2 uppercase">Financial Plan</Text>
-            <View className="bg-surface rounded-xl p-4 border border-border">
-              <View className="flex-row justify-between mb-2">
-                <Text>Current Balance</Text>
-                <Text className="font-bold">{formatRupees(profile.currentBalance)}</Text>
+          <Card className="mb-8">
+            <View className="flex-row items-center mb-4">
+              <View className="mr-3 h-11 w-11 items-center justify-center rounded-2xl bg-background">
+                <MaterialIcons name="account-balance-wallet" size={20} color="#3DDC97" />
               </View>
-              <View className="flex-row justify-between mb-2">
-                <Text>Savings Goal</Text>
-                <Text className="font-bold">{formatRupees(profile.savingsGoal)}</Text>
-              </View>
-              <View className="flex-row justify-between">
-                <Text>Time Horizon</Text>
-                <Text className="font-bold">{profile.timeHorizonMonths} months</Text>
+              <View>
+                <Text>Financial Plan</Text>
+                <Text variant="muted">Current app assumptions</Text>
               </View>
             </View>
-          </View>
+            <View className="flex-row justify-between mb-3">
+              <Text>Current Balance</Text>
+              <Text>{formatRupees(profile.currentBalance)}</Text>
+            </View>
+            <View className="flex-row justify-between mb-3">
+              <Text>Savings Goal</Text>
+              <Text>{formatRupees(profile.savingsGoal)}</Text>
+            </View>
+            <View className="flex-row justify-between">
+              <Text>Time Horizon</Text>
+              <Text>{profile.timeHorizonMonths} months</Text>
+            </View>
+            {activePlan ? (
+              <View className="mt-4 rounded-2xl bg-background p-4">
+                <Text variant="muted" className="mb-1">Current monthly limit</Text>
+                <Text>{formatRupees(activePlan.monthlySpendingLimit)}</Text>
+              </View>
+            ) : null}
+          </Card>
         )}
 
-        {/* AI Provider Config */}
         <View className="mb-8">
-          <Text variant="label" className="text-textMuted mb-2 uppercase">AI Advisor Settings</Text>
-          <View className="bg-surface rounded-xl border border-border overflow-hidden">
-            
-            <View className="border-b border-border p-4">
-              <Text className="mb-2">Provider</Text>
-              <View className="flex-row flex-wrap gap-2">
-                {(Object.keys(LLM_PROVIDERS) as LLMProvider[]).map(p => (
-                  <Button 
-                    key={p} 
-                    variant={provider === p ? 'primary' : 'secondary'} 
-                    size="sm"
-                    onPress={() => {
-                      setProvider(p);
-                      setModel(LLM_PROVIDERS[p].models[0]);
-                    }}
-                  >
-                    {LLM_PROVIDERS[p].name}
-                  </Button>
-                ))}
-              </View>
+          <Text variant="label" className="normal-case tracking-normal text-textMuted mb-3">AI Advisor Settings</Text>
+          <Card className="mb-4">
+            <Text className="mb-3">Provider</Text>
+            <View className="gap-3">
+              {(Object.keys(LLM_PROVIDERS) as LLMProvider[]).map(p => (
+                <Button 
+                  key={p} 
+                  variant={provider === p ? 'primary' : 'secondary'} 
+                  size="sm"
+                  onPress={() => {
+                    setProvider(p);
+                    setModel(LLM_PROVIDERS[p].models[0]);
+                  }}
+                >
+                  {LLM_PROVIDERS[p].name}
+                </Button>
+              ))}
             </View>
+          </Card>
 
-            <View className="border-b border-border p-4">
-              <Text className="mb-2">Model</Text>
-              <View className="flex-row flex-wrap gap-2">
-                {selectedProviderConfig.models.map(m => (
-                  <Button 
-                    key={m} 
-                    variant={model === m ? 'primary' : 'secondary'} 
-                    size="sm"
-                    onPress={() => setModel(m)}
-                  >
-                    {m.replace(provider+'-', '')}
-                  </Button>
-                ))}
-              </View>
+          <Card className="mb-4">
+            <Text className="mb-3">Model</Text>
+            <View className="flex-row flex-wrap gap-2">
+              {selectedProviderConfig.models.map(m => (
+                <Button 
+                  key={m} 
+                  variant={model === m ? 'primary' : 'secondary'} 
+                  size="sm"
+                  onPress={() => setModel(m)}
+                >
+                  {m}
+                </Button>
+              ))}
             </View>
+          </Card>
 
-            <View className="p-4">
-              <Text className="mb-2">API Key</Text>
-              <TextInput
-                className="bg-surfaceElevated p-3 rounded-lg text-textPrimary border border-border"
-                placeholder={\`Enter \${selectedProviderConfig.name} API Key\`}
-                placeholderTextColor="#555555"
-                secureTextEntry
-                value={apiKey}
-                onChangeText={setApiKey}
-              />
-            </View>
-
-          </View>
+          <Card>
+            <Text className="mb-3">API Key</Text>
+            <TextInput
+              className="bg-background p-4 rounded-[22px] text-textPrimary border border-border mb-4"
+              placeholder={`Enter ${selectedProviderConfig.name} API Key`}
+              placeholderTextColor="#6C7C93"
+              secureTextEntry
+              value={apiKey}
+              onChangeText={setApiKey}
+              autoCapitalize="none"
+              autoCorrect={false}
+            />
+            <Text variant="muted" className="mb-4">
+              Keys are stored on-device with SecureStore. Only the currently selected provider is used for advice and chat.
+            </Text>
+            <Button variant="secondary" onPress={handleTest} isLoading={isTesting}>
+              Test connection
+            </Button>
+          </Card>
         </View>
 
-        <Button variant="secondary" className="border-danger/50 mt-4 mx-4">
-          <Text className="text-danger">Reset All Data</Text>
-        </Button>
+        <Card>
+          <Text className="mb-2">Data reset</Text>
+          <Text className="text-textSecondary mb-4">
+            Reset all local data is not wired yet. Right now the app can save, read, replan, and chat, but it does not include a safe in-app wipe flow.
+          </Text>
+          <View className="rounded-2xl border border-danger/40 bg-background p-4">
+            <Text className="text-danger">Incomplete from the original plan</Text>
+          </View>
+        </Card>
 
       </ScrollView>
     </SafeAreaView>

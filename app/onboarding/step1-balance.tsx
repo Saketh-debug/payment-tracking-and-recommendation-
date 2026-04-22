@@ -4,7 +4,7 @@ import { useRouter } from 'expo-router';
 import { Text } from '../../components/ui/Text';
 import { AmountInput } from '../../components/ui/AmountInput';
 import { Button } from '../../components/ui/Button';
-import { useFinanceStore } from '../../store/useFinanceStore';
+import { Card } from '../../components/ui/Card';
 
 export default function Step1Balance() {
   const router = useRouter();
@@ -19,7 +19,7 @@ export default function Step1Balance() {
     setError('');
     // Pass state via params or temporary local state (Zustand doesn't have an onboarding draft)
     // We can just use router param passing for onboarding since it's linear structure
-    router.push({\`./step2-goal?balance=\${balance}\`});
+    router.push(`./step2-goal?balance=${balance}`);
   };
 
   return (
@@ -27,8 +27,12 @@ export default function Step1Balance() {
       <View>
         <Text variant="heading" className="mb-4">Current Balance</Text>
         <Text variant="body" className="text-textSecondary mb-8">
-          How much money do you currently have available for your budget?
+          How much money do you have available right now across the account you want this plan to track?
         </Text>
+
+        <Card className="mb-6">
+          <Text variant="muted">This becomes the starting retained balance. The app assumes expenses reduce this amount unless you update the balance later.</Text>
+        </Card>
         
         <AmountInput 
           value={balance} 
@@ -38,9 +42,7 @@ export default function Step1Balance() {
         />
       </View>
 
-      <Button onPress={handleNext} className="mb-4">
-        Next
-      </Button>
+      <Button onPress={handleNext} className="mb-4">Next</Button>
     </View>
   );
 }

@@ -1,6 +1,7 @@
 import { create } from 'zustand';
 import * as SQLite from 'expo-sqlite';
-import { UserProfile, Plan, Transaction, InterventionResult, Category } from '../types';
+import { UserProfile, Plan, Transaction, InterventionResult } from '../types';
+import { Category } from '../constants/priorities';
 import { buildPlan } from '../engine/planBuilder';
 import { replan } from '../engine/replanEngine';
 import { checkIntervention } from '../engine/interventionSystem';

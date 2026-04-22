@@ -4,6 +4,7 @@ import { useRouter, useLocalSearchParams } from 'expo-router';
 import { Text } from '../../components/ui/Text';
 import { AmountInput } from '../../components/ui/AmountInput';
 import { Button } from '../../components/ui/Button';
+import { Card } from '../../components/ui/Card';
 
 export default function Step2Goal() {
   const router = useRouter();
@@ -17,7 +18,7 @@ export default function Step2Goal() {
       return;
     }
     setError('');
-    router.push({\`./step3-horizon?balance=\${params.balance}&goal=\${goal}\`});
+    router.push(`./step3-horizon?balance=${params.balance}&goal=${goal}`);
   };
 
   return (
@@ -25,8 +26,12 @@ export default function Step2Goal() {
       <View>
         <Text variant="heading" className="mb-4">Savings Goal</Text>
         <Text variant="body" className="text-textSecondary mb-8">
-          How much would you like to save overall?
+          What minimum balance do you want to protect by the end of this plan?
         </Text>
+
+        <Card className="mb-6">
+          <Text variant="muted">Think of this as the floor you do not want your money to fall below.</Text>
+        </Card>
         
         <AmountInput 
           value={goal} 
@@ -37,12 +42,8 @@ export default function Step2Goal() {
       </View>
 
       <View className="flex-row gap-4 mb-4">
-        <Button variant="secondary" className="flex-1" onPress={() => router.back()}>
-          Back
-        </Button>
-        <Button className="flex-1" onPress={handleNext}>
-          Next
-        </Button>
+        <Button variant="secondary" className="flex-1" onPress={() => router.back()}>Back</Button>
+        <Button className="flex-1" onPress={handleNext}>Next</Button>
       </View>
     </View>
   );

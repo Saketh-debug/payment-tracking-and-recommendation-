@@ -18,25 +18,32 @@ export function Button({
   disabled,
   ...props 
 }: ButtonProps) {
-  const baseClasses = "rounded-lg items-center justify-center flex-row gap-2";
+  const baseClasses = "rounded-[20px] items-center justify-center flex-row gap-2";
   
   const variants = {
-    primary: "bg-accent",
-    secondary: "bg-transparent border border-border",
-    ghost: "bg-transparent",
+    primary: "bg-accent border border-accent",
+    secondary: "bg-surfaceElevated border border-border",
+    ghost: "bg-transparent border border-border/60",
   };
 
   const sizes = {
-    sm: "px-3 py-2",
-    md: "px-4 py-3",
-    lg: "px-6 py-4",
+    sm: "px-3.5 py-3",
+    md: "px-4 py-4",
+    lg: "px-6 py-4.5",
   };
 
   const textColors = {
     primary: "text-background",
     secondary: "text-textPrimary",
-    ghost: "text-accent",
+    ghost: "text-textSecondary",
   };
+
+  const renderedChildren =
+    typeof children === 'string' || typeof children === 'number' ? (
+      <Text className={cn("text-[15px] font-medium", textColors[variant])}>{children}</Text>
+    ) : (
+      children
+    );
 
   return (
     <TouchableOpacity 
@@ -52,11 +59,9 @@ export function Button({
       {...props}
     >
       {isLoading ? (
-        <ActivityIndicator color={variant === 'primary' ? '#0F0F0F' : '#4ADE80'} />
+        <ActivityIndicator color={variant === 'primary' ? '#07111F' : '#3DDC97'} />
       ) : null}
-      <Text className={cn("font-medium", textColors[variant])}>
-        {children}
-      </Text>
+      {renderedChildren}
     </TouchableOpacity>
   );
 }

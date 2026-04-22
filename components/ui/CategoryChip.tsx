@@ -20,25 +20,37 @@ export function CategoryChip({ category, isSelected = false, onPress, className 
       activeOpacity={0.7}
       onPress={onPress}
       className={cn(
-        "flex-col items-center justify-center p-3 rounded-xl border border-border w-[30%]",
-        isSelected ? "bg-surfaceElevated border-accent" : "bg-surface",
+        "mb-3 w-[48.5%] rounded-[24px] border p-4",
+        isSelected ? "bg-surfaceElevated border-accent" : "bg-surface border-border",
         className
       )}
     >
-      <View className="mb-2">
-        <MaterialIcons 
-          name={info.icon} 
-          size={24} 
-          color={isSelected ? '#4ADE80' : '#F5F5F5'} 
-        />
+      <View className="mb-4 flex-row items-start justify-between">
+        <View
+          className="h-12 w-12 items-center justify-center rounded-[18px]"
+          style={{ backgroundColor: isSelected ? `${info.color}22` : '#122036' }}
+        >
+          <MaterialIcons 
+            name={info.icon} 
+            size={22} 
+            color={isSelected ? info.color : '#F3F7FB'} 
+          />
+        </View>
+        <View 
+          className={cn(
+            "h-6 w-6 items-center justify-center rounded-full border",
+            isSelected ? "border-accent bg-accent/15" : "border-border bg-background"
+          )}
+        >
+          {isSelected ? <MaterialIcons name="check" size={14} color="#3DDC97" /> : null}
+        </View>
       </View>
-      <Text variant="label" className={cn(isSelected ? "text-accent" : "text-textPrimary")}>
+      <Text className={cn("mb-1 text-[16px] font-semibold", isSelected ? "text-accent" : "text-textPrimary")}>
         {info.name}
       </Text>
-      <View 
-        className="w-2 h-2 rounded-full absolute top-2 right-2" 
-        style={{ backgroundColor: info.color }} 
-      />
+      <Text variant="muted" className="text-xs">
+        Track this spend against its budget lane.
+      </Text>
     </TouchableOpacity>
   );
 }

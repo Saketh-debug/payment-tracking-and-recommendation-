@@ -1,7 +1,8 @@
 import { Plan, Transaction, UserProfile, InterventionResult, LLMContext } from '../types';
-import { Category, Priority, CATEGORY_PRIORITIES } from '../constants/priorities';
+import { Category, CATEGORY_PRIORITIES } from '../constants/priorities';
 import { projectTrajectory } from './projectionEngine';
-import { differenceInDays } from 'date-fns';
+import { differenceInDays, isSameMonth } from 'date-fns';
+import { AVERAGE_WEEKS_PER_MONTH, getTimelineStats, getTotalWeeklyBudget } from './planMath';
 
 export function checkIntervention(
   proposedAmount: number,
@@ -14,50 +15,57 @@ export function checkIntervention(
 ): InterventionResult {
   const priority = CATEGORY_PRIORITIES[category];
   
-  // Monthly calculations
   const now = new Date();
-  const currentMonthIdx = now.getMonth();
-  
-  const monthTransactions = transactions.filter(t => new Date(t.date).getMonth() === currentMonthIdx);
+  const monthTransactions = transactions.filter((tx) => isSameMonth(new Date(tx.date), now));
   const catSpentSoFar = monthTransactions
-    .filter(t => t.category === category)
-    .reduce((sum, t) => sum + t.amount, 0);
+    .filter((tx) => tx.category === category)
+    .reduce((sum, tx) => sum + tx.amount, 0);
 
-  const monthlyLimitForCategory = plan.weeklyLimits[category] * 4.33; 
+  const monthlyLimitForCategory = Math.max(
+    1,
+    Math.round(plan.weeklyLimits[category] * AVERAGE_WEEKS_PER_MONTH)
+  );
   const categorySpentPercent = ((catSpentSoFar + proposedAmount) / monthlyLimitForCategory) * 100;
-  
-  // Discretionary calculation
-  const weeklyDiscretionaryStart = Object.keys(plan.weeklyLimits)
-    .filter(c => CATEGORY_PRIORITIES[c as Category] !== 'HIGH')
-    .reduce((sum, c) => sum + plan.weeklyLimits[c as Category], 0);
+  const weeklyTotalBudget = getTotalWeeklyBudget(plan);
+  const oneWeekAgo = new Date(now.getTime() - 7 * 24 * 60 * 60 * 1000);
+  const recentTransactions = transactions.filter((tx) => new Date(tx.date) >= oneWeekAgo);
+  const spentThisWeek = recentTransactions.reduce((sum, tx) => sum + tx.amount, 0);
+  const weeklyBudgetRemainingAfter = Math.max(0, weeklyTotalBudget - spentThisWeek - proposedAmount);
+  const weeklyDiscretionaryStart = (Object.keys(plan.weeklyLimits) as Category[])
+    .filter((entryCategory) => CATEGORY_PRIORITIES[entryCategory] === 'LOW')
+    .reduce((sum, entryCategory) => sum + plan.weeklyLimits[entryCategory], 0);
 
-  const oneWeekAgoTs = now.getTime() - 7 * 24 * 60 * 60 * 1000;
-  const recentLowMedSpent = transactions
-    .filter(t => new Date(t.date).getTime() >= oneWeekAgoTs && CATEGORY_PRIORITIES[t.category] !== 'HIGH')
-    .reduce((sum, t) => sum + t.amount, 0);
-    
-  const discretionaryRemaining = Math.max(0, weeklyDiscretionaryStart - recentLowMedSpent - (priority !== 'HIGH' ? proposedAmount : 0));
+  const recentLowPrioritySpent = recentTransactions
+    .filter((tx) => CATEGORY_PRIORITIES[tx.category] === 'LOW')
+    .reduce((sum, tx) => sum + tx.amount, 0);
+  const discretionaryRemaining = Math.max(
+    0,
+    weeklyDiscretionaryStart - recentLowPrioritySpent - (priority === 'LOW' ? proposedAmount : 0)
+  );
 
   let severity: 'SOFT' | 'HARD' | 'NONE' = 'NONE';
-  if (categorySpentPercent >= 90 || (priority === 'LOW' && discretionaryRemaining <= 0)) {
+  if (
+    categorySpentPercent >= 95 ||
+    weeklyBudgetRemainingAfter <= 0 ||
+    (priority === 'LOW' && discretionaryRemaining <= 0)
+  ) {
     severity = 'HARD';
-  } else if (categorySpentPercent >= 70) {
+  } else if (categorySpentPercent >= 70 || discretionaryRemaining <= weeklyDiscretionaryStart * 0.2) {
     severity = 'SOFT';
   }
 
-  // Calculate generic trajectory
   const baseProjection = projectTrajectory(profile, plan, transactions);
   const projectionIfProceeds = Math.max(0, baseProjection.actualProjectedSavings - proposedAmount);
+  if (projectionIfProceeds < profile.savingsGoal && severity === 'NONE') {
+    severity = 'SOFT';
+  }
   
   const shouldWarn = severity !== 'NONE';
-
-  const daysElapsed = differenceInDays(now, new Date(plan.createdAt)) || 1;
-  const daysRemaining = (profile.timeHorizonMonths * 30.44) - daysElapsed;
-
-  const recentTxs = transactions.slice(0, 5).map(t => ({
-    category: t.category,
-    amount: t.amount,
-    daysAgo: differenceInDays(now, new Date(t.date))
+  const { elapsedDays, remainingDays } = getTimelineStats(profile, now);
+  const recentTxs = transactions.slice(0, 5).map((tx) => ({
+    category: tx.category,
+    amount: tx.amount,
+    daysAgo: differenceInDays(now, new Date(tx.date))
   }));
 
   const llmContext: LLMContext = {
@@ -67,10 +75,11 @@ export function checkIntervention(
     currentBalance: profile.currentBalance,
     savingsGoal: profile.savingsGoal,
     timeHorizonMonths: profile.timeHorizonMonths,
-    daysElapsed,
-    daysRemaining: Math.floor(daysRemaining),
+    daysElapsed: elapsedDays,
+    daysRemaining: remainingDays,
     monthlyLimitForCategory,
     spentInCategoryThisMonth: catSpentSoFar,
+    categorySpentPercent,
     weeklyDiscretionaryRemaining: discretionaryRemaining,
     projectedSavingsIfProceeds: projectionIfProceeds,
     projectedSavingsIfCancels: baseProjection.actualProjectedSavings,
@@ -84,9 +93,9 @@ export function checkIntervention(
   return {
     shouldWarn,
     severity,
-    savingsImpact: proposedAmount,
+    savingsImpact: Math.max(0, profile.savingsGoal - projectionIfProceeds),
     categorySpentPercent,
-    weeklyBudgetRemainingAfter: discretionaryRemaining,
+    weeklyBudgetRemainingAfter,
     monthlyBudgetRemainingAfter: Math.max(0, monthlyLimitForCategory - (catSpentSoFar + proposedAmount)),
     priority,
     llmPromptContext: llmContext

@@ -15,16 +15,16 @@ interface SuggestedPromptsProps {
 
 export function SuggestedPrompts({ onSelect }: SuggestedPromptsProps) {
   return (
-    <View className="px-4 py-2 border-t border-border bg-background">
+    <View className="border-t border-border bg-background px-4 py-3">
       <ScrollView horizontal showsHorizontalScrollIndicator={false}>
         <View className="flex-row gap-2" style={{ paddingRight: 32 }}>
           {PROMPTS.map((p, idx) => (
             <TouchableOpacity 
               key={idx} 
               onPress={() => onSelect(p)}
-              className="bg-surfaceElevated px-3 py-2 rounded-full border border-border"
+              className="rounded-full border border-border bg-surface px-4 py-3"
             >
-              <Text className="text-textSecondary">{p}</Text>
+              <Text className="text-[14px] text-textSecondary">{p}</Text>
             </TouchableOpacity>
           ))}
         </View>

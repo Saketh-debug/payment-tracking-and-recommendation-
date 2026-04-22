@@ -7,42 +7,61 @@ export default function TabsLayout() {
     <Tabs
       screenOptions={{
         headerShown: false,
+        tabBarHideOnKeyboard: true,
         tabBarStyle: {
-          backgroundColor: '#1A1A1A',
-          borderTopColor: '#2A2A2A',
-          paddingBottom: 4,
-          paddingTop: 4,
+          backgroundColor: '#0B1627',
+          borderTopColor: '#0B1627',
+          paddingBottom: 12,
+          paddingTop: 10,
+          paddingHorizontal: 10,
+          height: 82,
         },
-        tabBarActiveTintColor: '#4ADE80',
-        tabBarInactiveTintColor: '#555555',
+        tabBarActiveTintColor: '#3DDC97',
+        tabBarInactiveTintColor: '#6C7C93',
+        tabBarLabelStyle: {
+          fontSize: 11,
+          fontFamily: 'Inter_500Medium',
+          marginTop: 3,
+        },
+        tabBarItemStyle: {
+          borderRadius: 20,
+        },
       }}
     >
       <Tabs.Screen
         name="index"
         options={{
           title: 'Dashboard',
-          tabBarIcon: ({ color }) => <MaterialIcons name="dashboard" size={24} color={color} />,
+          tabBarIcon: ({ color, focused }) => (
+            <MaterialIcons name={focused ? 'dashboard' : 'dashboard-customize'} size={24} color={color} />
+          ),
         }}
       />
       <Tabs.Screen
         name="check"
         options={{
           title: 'Check',
-          tabBarIcon: ({ color }) => <MaterialIcons name="price-check" size={28} color={color} />,
+          tabBarIcon: ({ color, focused }) => (
+            <MaterialIcons name={focused ? 'task-alt' : 'price-check'} size={26} color={color} />
+          ),
         }}
       />
       <Tabs.Screen
         name="analytics"
         options={{
           title: 'Analytics',
-          tabBarIcon: ({ color }) => <MaterialIcons name="insights" size={24} color={color} />,
+          tabBarIcon: ({ color, focused }) => (
+            <MaterialIcons name={focused ? 'insights' : 'query-stats'} size={24} color={color} />
+          ),
         }}
       />
       <Tabs.Screen
         name="chat"
         options={{
           title: 'Chat',
-          tabBarIcon: ({ color }) => <MaterialIcons name="chat" size={24} color={color} />,
+          tabBarIcon: ({ color, focused }) => (
+            <MaterialIcons name={focused ? 'forum' : 'chat-bubble-outline'} size={24} color={color} />
+          ),
         }}
       />
     </Tabs>

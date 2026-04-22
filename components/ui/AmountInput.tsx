@@ -1,7 +1,6 @@
 import React from 'react';
 import { View, TextInput, TextInputProps } from 'react-native';
 import { Text, cn } from './Text';
-import { formatRupees } from '../../utils/currency';
 
 interface AmountInputProps extends Omit<TextInputProps, 'onChangeText' | 'value'> {
   value: number; // in paise
@@ -26,19 +25,30 @@ export function AmountInput({ value, onChangeValue, error, className, ...props }
 
   return (
     <View className={className}>
-      <View className="flex-row items-center border-b border-border py-2">
-        <Text variant="amount" className="text-textMuted mr-1">₹</Text>
-        <TextInput
-          value={displayValue}
-          onChangeText={handleTextChange}
-          keyboardType="number-pad"
-          className="flex-1 text-4xl font-bold text-textPrimary font-inter"
-          placeholder="0"
-          placeholderTextColor="#555555"
-          {...props}
-        />
+      <View className="rounded-[32px] border border-border bg-surface px-5 py-5">
+        <View className="mb-4 flex-row items-center justify-between">
+          <Text variant="label" className="text-textMuted">Amount</Text>
+          <Text variant="muted">Enter rupees</Text>
+        </View>
+        <View className="flex-row items-center rounded-[26px] bg-background px-4 py-5">
+          <Text variant="amount" className="mr-3 text-textMuted">₹</Text>
+          <TextInput
+            value={displayValue}
+            onChangeText={handleTextChange}
+            keyboardType="number-pad"
+            className="flex-1 text-[40px] text-textPrimary"
+            style={{ fontFamily: 'Inter_700Bold' }}
+            placeholder="0"
+            placeholderTextColor="#6C7C93"
+            {...props}
+          />
+        </View>
       </View>
-      {error && <Text className="text-danger mt-1 text-xs">{error}</Text>}
+      {error ? (
+        <Text className="text-danger mt-2 text-xs">{error}</Text>
+      ) : (
+        <Text variant="muted" className="mt-3">We store the value precisely in paise after you type the rupee amount.</Text>
+      )}
     </View>
   );
 }

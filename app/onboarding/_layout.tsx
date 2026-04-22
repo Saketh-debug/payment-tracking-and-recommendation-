@@ -1,5 +1,6 @@
 import { Slot, useRouter, useSegments } from 'expo-router';
-import { View, SafeAreaView } from 'react-native';
+import { View } from 'react-native';
+import { SafeAreaView } from 'react-native-safe-area-context';
 import { Text } from '../../components/ui/Text';
 
 export default function OnboardingLayout() {
@@ -13,15 +14,24 @@ export default function OnboardingLayout() {
 
   return (
     <SafeAreaView className="flex-1 bg-background">
-      <View className="px-4 py-8">
-        {/* Progress Dots */}
-        <View className="flex-row justify-center gap-2 mb-12">
+      <View className="flex-1 px-4 py-6">
+        <View className="mb-10">
+          <Text variant="label" className="normal-case tracking-normal text-textMuted mb-2">
+            Setup {currentStep} of {totalSteps}
+          </Text>
+          <Text variant="heading" className="mb-4">Build your spending guardrails</Text>
+          <Text className="text-textSecondary">
+            This takes a minute and creates the baseline plan the app uses for warnings and projections.
+          </Text>
+        </View>
+
+        <View className="flex-row justify-center gap-2 mb-10">
           {Array.from({ length: totalSteps }).map((_, i) => (
             <View
               key={i}
-              className={\`h-2 rounded-full \${
-                i + 1 === currentStep ? "w-8 bg-accent" : "w-2 bg-surfaceElevated"
-              }\`}
+              className={`h-2 rounded-full ${
+                i + 1 === currentStep ? "w-10 bg-accent" : i + 1 < currentStep ? "w-5 bg-info" : "w-2 bg-surfaceElevated"
+              }`}
             />
           ))}
         </View>

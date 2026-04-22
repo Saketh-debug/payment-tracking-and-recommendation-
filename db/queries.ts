@@ -17,8 +17,8 @@ export async function getUserProfile(db: SQLiteDatabase): Promise<UserProfile | 
 
 export async function saveUserProfile(db: SQLiteDatabase, profile: UserProfile) {
   await db.runAsync(
-    \`INSERT OR REPLACE INTO user_profile (id, current_balance, savings_goal, time_horizon_months, weekly_discretionary_budget, setup_completed_at)
-     VALUES (1, ?, ?, ?, ?, ?)\`,
+    `INSERT OR REPLACE INTO user_profile (id, current_balance, savings_goal, time_horizon_months, weekly_discretionary_budget, setup_completed_at)
+     VALUES (1, ?, ?, ?, ?, ?)`,
     [
       profile.currentBalance,
       profile.savingsGoal,
@@ -50,8 +50,8 @@ export async function savePlan(db: SQLiteDatabase, plan: Plan) {
     await db.runAsync('UPDATE plans SET is_active = 0 WHERE is_active = 1');
   }
   await db.runAsync(
-    \`INSERT INTO plans (id, version, created_at, monthly_spending_limit, weekly_limits_json, projected_savings, savings_trajectory_json, is_active)
-     VALUES (?, ?, ?, ?, ?, ?, ?, ?)\`,
+    `INSERT INTO plans (id, version, created_at, monthly_spending_limit, weekly_limits_json, projected_savings, savings_trajectory_json, is_active)
+     VALUES (?, ?, ?, ?, ?, ?, ?, ?)`,
     [
       plan.id,
       plan.version,
@@ -84,8 +84,8 @@ export async function getTransactions(db: SQLiteDatabase): Promise<Transaction[]
 
 export async function saveTransaction(db: SQLiteDatabase, tx: Transaction) {
   await db.runAsync(
-    \`INSERT INTO transactions (id, amount, category, custom_category_text, note, date, plan_version, was_warned, user_proceeded_despite_warning, balance_after)
-     VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?)\`,
+    `INSERT INTO transactions (id, amount, category, custom_category_text, note, date, plan_version, was_warned, user_proceeded_despite_warning, balance_after)
+     VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`,
     [
       tx.id,
       tx.amount,
@@ -115,8 +115,8 @@ export async function getRecentChatMessages(db: SQLiteDatabase, limit: number = 
 
 export async function saveChatMessage(db: SQLiteDatabase, msg: ChatMessage) {
   await db.runAsync(
-    \`INSERT INTO chat_messages (id, role, content, created_at, context_snapshot_json)
-     VALUES (?, ?, ?, ?, ?)\`,
+    `INSERT INTO chat_messages (id, role, content, created_at, context_snapshot_json)
+     VALUES (?, ?, ?, ?, ?)`,
     [msg.id, msg.role, msg.content, msg.createdAt, msg.contextSnapshot || null]
   );
 }

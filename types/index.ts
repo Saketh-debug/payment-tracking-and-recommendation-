@@ -62,6 +62,7 @@ export interface LLMContext {
   daysRemaining: number;
   monthlyLimitForCategory: number;
   spentInCategoryThisMonth: number;
+  categorySpentPercent: number;
   weeklyDiscretionaryRemaining: number;
   projectedSavingsIfProceeds: number;
   projectedSavingsIfCancels: number;

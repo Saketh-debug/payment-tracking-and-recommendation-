@@ -15,10 +15,11 @@ export function ChatBubble({ role, content, streaming }: ChatBubbleProps) {
     <View className={cn("mb-4 w-full", isUser ? "items-end" : "items-start")}>
       <View 
         className={cn(
-          "max-w-[80%] rounded-2xl p-4",
-          isUser ? "bg-accent rounded-tr-sm" : "bg-surfaceElevated rounded-tl-sm border border-border"
+          "max-w-[86%] rounded-[24px] p-4",
+          isUser ? "bg-accent rounded-tr-md" : "bg-surfaceElevated rounded-tl-md border border-border"
         )}
       >
+        {!isUser ? <Text variant="label" className="mb-2 text-textMuted">Advisor</Text> : null}
         <Text 
           className={cn(
             "text-base",

@@ -12,7 +12,7 @@ interface ChatMessageListProps {
   messages: ChatMessage[];
   isStreaming: boolean;
   streamingText: string;
-  scrollViewRef: React.RefObject<ScrollView>;
+  scrollViewRef: React.RefObject<ScrollView | null>;
 }
 
 export function ChatMessageList({ messages, isStreaming, streamingText, scrollViewRef }: ChatMessageListProps) {

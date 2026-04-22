@@ -25,8 +25,8 @@ export const BottomSheet = forwardRef<GorhomBottomSheet, BottomSheetProps>(
         enablePanDownToClose
         onClose={onClose}
         backdropComponent={renderBackdrop}
-        backgroundStyle={{ backgroundColor: '#222222' }}
-        handleIndicatorStyle={{ backgroundColor: '#555555' }}
+        backgroundStyle={{ backgroundColor: '#15233A', borderTopLeftRadius: 28, borderTopRightRadius: 28 }}
+        handleIndicatorStyle={{ backgroundColor: '#6C7C93', width: 44 }}
       >
         <View className="flex-1 p-4">
           {children}
